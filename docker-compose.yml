@@ -1,4 +1,6 @@
 
+name: hms
+
 services:
   web:
     build: .
