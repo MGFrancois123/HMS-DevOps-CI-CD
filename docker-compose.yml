@@ -1,0 +1,35 @@
+
+services:
+  web:
+    build: .
+    container_name: hms-web
+    ports:
+      - "8087:80"
+    environment:
+      HMS_DB_HOST: db
+      HMS_DB_PORT: 3306
+      HMS_DB_USER: root
+      HMS_DB_PASSWORD: ${HMS_DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    container_name: hms-database
+    environment:
+      MYSQL_ROOT_PASSWORD: ${HMS_DB_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - hms_mysql_data:/var/lib/mysql
+      - ./database/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${HMS_DB_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  hms_mysql_data:
