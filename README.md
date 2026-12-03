@@ -1,52 +1,111 @@
 # Hospital Management System (HMS)
 
-HMS is a standalone PHP/MySQL application retaining the Pharmacy workflow: medicine and category management, batch/expiry tracking, stock receiving and adjustment, dispensing, and pharmacy reports. Its sign-in screen follows the existing Pharmacy page layout and uses a local copy of the pharmacy background, with HMS branding and staff-only authentication. It has no OpenMRS or Bridge integration and does not import data from MIDLINK RWANDA SMARTCARE.
+A standalone PHP and MySQL application for managing a hospital pharmacy. HMS provides staff sign-in, medicine and category management, stock tracking, dispensing, and pharmacy reports.
 
-The pharmacy data model follows the existing MdLink concepts (`medicines`, `categories`, `stock_movements`, `order_history` / order items), while this app uses a small, isolated schema suited to its retained features. `hms_database` was already present on the server, so with approval this HMS instance uses the newly created `hms_db` instead and leaves the existing database untouched. Its connection code hard-codes `hms_db` and checks the selected database at runtime.
+> **Scope:** This application covers the pharmacy workflow only. It has no OpenMRS or Bridge integration and does not import data from MIDLINK RWANDA SMARTCARE.
 
-## Requirements
+## Contents
 
-- PHP 8.1+ with PDO MySQL
-- MySQL 8+ or MariaDB 10.4+
-- Apache/XAMPP or PHP's development server
+- [Features](#features)
+- [Technology requirements](#technology-requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Using the application](#using-the-application)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Database isolation and data handling](#database-isolation-and-data-handling)
+
+## Features
+
+- **Overview:** Active medicine count, low-stock and upcoming-expiry alerts, today's dispenses, and recent transactions.
+- **Medicine catalog:** Create and update medicine records with category, price, quantity, reorder level, batch number, and expiry date. Records can be disabled instead of deleted.
+- **Categories:** Add and manage medicine categories.
+- **Stock management:** Receive or remove stock and keep a per-user movement history. Stock removal is rejected when there is not enough stock or the medicine is expired.
+- **Dispensing:** Record a patient or walk-in dispense, save receipt line items, and update inventory and stock history together. Expired and insufficient stock are rejected.
+- **Reports:** Review daily dispensing totals for the last 30 days, low-stock medicines, and medicines expiring within 90 days (including expired items).
+- **Staff authentication:** Sign in with an administrator account created from the command line.
+
+State-changing forms use session-bound CSRF tokens. Database access uses PDO prepared statements; inventory and dispense updates use transactions.
+
+## Technology requirements
+
+- PHP 8.1 or later with `PDO`, `pdo_mysql`, and `readline`
+- MySQL 8 or later, or MariaDB 10.4 or later
+- Apache with PHP (for example, XAMPP), or PHP's built-in development server
 
 ## Installation
 
-1. Make sure a database named `hms_db` does not already exist. Do not select or import into `hms_database` or the original `mdlink2` database.
-2. From the repository root, initialize the *new* database once:
+### 1. Prepare the separate HMS database
 
-   ```powershell
-   C:\xampp\mysql\bin\mysql.exe -u root < HMS\database\migrations\001_initial_schema.sql
-   ```
+The migration creates a database named `hms_db`. Before running it, confirm that this database does **not** already exist. Do not import this migration into `hms_database`, `mdlink2`, or any other existing database.
 
-   This migration creates `hms_db` (without `IF NOT EXISTS`) and its Pharmacy-only tables. It contains no sample data, `DROP`, or alteration of existing schemas. If database creation reports that it already exists, stop; do not rerun or overwrite anything.
-3. Configure credentials in the process environment if needed:
+From the repository root in PowerShell, run the migration once:
 
-   - `HMS_DB_HOST` (default `127.0.0.1`)
-   - `HMS_DB_PORT` (default `3306`)
-   - `HMS_DB_USER` (default `root`)
-   - `HMS_DB_PASSWORD` (default empty for local XAMPP)
+```powershell
+cmd.exe /c "C:\xampp\mysql\bin\mysql.exe -u root < HMS\database\migrations\001_initial_schema.sql"
+```
 
-   The database name (`hms_db`) cannot be changed through environment configuration.
-4. Create an HMS administrator from a terminal in this folder:
+The migration creates `hms_db` and its tables. It contains no sample data, `DROP`, or alteration of existing schemas. If database creation reports that `hms_db` already exists, stop and inspect the database; do not rerun or overwrite anything.
 
-   ```powershell
-   php scripts\create_admin.php admin
-   ```
+### 2. Configure database connection settings
 
-   The command stores a PHP `password_hash`; it does not create a default or hard-coded password.
-5. Serve the app at `http://localhost/FYP_F/HMS/` with XAMPP, or run `php -S 127.0.0.1:8081` from this folder and open `http://127.0.0.1:8081`.
+HMS reads the connection settings below from the environment. The database name is fixed as `hms_db` and cannot be overridden.
 
-## Pharmacy workflows
+| Variable | Default | Description |
+| --- | --- | --- |
+| `HMS_DB_HOST` | `127.0.0.1` | MySQL server hostname |
+| `HMS_DB_PORT` | `3306` | MySQL server port |
+| `HMS_DB_USER` | `root` | MySQL username |
+| `HMS_DB_PASSWORD` | empty | MySQL password |
 
-- **Medicines**: catalog details, category, price, stock, reorder level, batch, and expiry; deactivate rather than hard-delete records.
-- **Stock**: receive or remove stock with a per-user movement log; stock-out rejects insufficient quantity and expired batches.
-- **Dispensing**: records a receipt and item line, atomically decreases inventory, and writes the linked stock movement. Expired and insufficient stock are rejected.
-- **Reports**: recent daily dispensing totals, low-stock list, and expiry list.
+Set these variables for the PHP process that serves the application. For local XAMPP installations, the defaults work when MySQL uses the default root account without a password.
 
-All state-changing forms require a session-bound CSRF token. SQL statements use PDO prepared statements and dispensing/stock changes are transactional.
+### 3. Create an administrator
+
+From the HMS project directory, create an account using the command line:
+
+```powershell
+php scripts\create_admin.php admin
+```
+
+Enter and confirm a password of at least 12 characters when prompted. HMS stores a password hash; it does not ship with a default administrator or password. The username must be unique.
+
+### 4. Start the application
+
+Choose one option:
+
+- **XAMPP:** Start Apache and MySQL, then open `http://localhost/Devops/HMS/` when this project is located at `C:\xampp\htdocs\Devops\HMS`.
+- **PHP development server:** From this project directory, run:
+
+  ```powershell
+  php -S 127.0.0.1:8081
+  ```
+
+  Then open `http://127.0.0.1:8081`.
+
+Sign in with the administrator account you created.
+
+## Configuration
+
+The database connection is defined in [`config/database.php`](config/database.php). The application always selects `hms_db` and checks the selected database at runtime. The migration is deliberately not run by the application; database creation is an explicit manual step.
+
+## Using the application
+
+After signing in, use the navigation to access these pages:
+
+| Page | Purpose |
+| --- | --- |
+| Overview | Monitor stock and expiry alerts and see recent dispensing activity. |
+| Medicines | Add or edit medicine records, search the catalog, and enable or disable records. |
+| Stock | Record stock received or removed, with an optional note or reference. |
+| Dispensing | Record a dispense and its patient or recipient, if applicable. |
+| Reports | Review recent dispensing totals, low stock, and expiry status. |
+
+For a typical first use, add one or more categories, add medicines, record incoming stock, then use Dispensing to create a transaction. The overview and reports update from recorded activity.
 
 ## Tests
+
+Run the PHP syntax checks and unit tests from the project directory:
 
 ```powershell
 php -l login.php
@@ -56,11 +115,30 @@ php -l dispense.php
 php tests\unit.php
 ```
 
-The unit checks cover shared stock/expiry validation. For a live end-to-end check, initialize only the new database, create an HMS user, then add a category and medicine and exercise stock receiving and dispensing in the UI.
+The unit tests cover positive-integer validation and expiry-date checks. The application does not include automated database-backed end-to-end tests. To exercise the complete workflow, initialize the separate HMS database, create an administrator, then use the application to add a category and medicine, receive stock, and record a dispense.
 
-## Isolation and data handling
+## Project structure
 
-- HMS source, configuration, migration, tests, and documentation are contained in this folder.
-- It always connects to the literal database name `hms_db`, then checks `SELECT DATABASE()` before use.
-- No original project files, original database, OpenMRS, Bridge, SMS, or existing pharmacy data are read or modified by HMS.
-- The database migration is intentionally not run by the application. Review and run it only when ready to create the separate HMS database.
+```text
+HMS/
+├── assets/                 Stylesheet and local login background
+├── config/                 Database connection
+├── database/migrations/    Initial HMS schema
+├── includes/               Shared bootstrap, header, and footer
+├── scripts/                Command-line administrator setup
+├── tests/                  Unit checks
+├── categories.php          Category management
+├── dispense.php            Pharmacy dispensing
+├── index.php               Overview dashboard
+├── login.php               Staff sign-in
+├── medicines.php           Medicine catalog
+├── reports.php             Pharmacy reports
+└── stock.php               Stock movements
+```
+
+## Database isolation and data handling
+
+- HMS connects only to the database named `hms_db` and verifies the selected database at runtime.
+- The database migration is isolated to `hms_db`; it does not drop or modify existing schemas.
+- HMS does not read or modify the original project files, `hms_database`, `mdlink2`, OpenMRS, Bridge, SMS services, or existing pharmacy data.
+- Review the migration and confirm the target database is available before running it. Do not point the application at an existing system database.
