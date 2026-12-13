@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/bootstrap.php';
 putenv('HMS_DB_PATH=:memory:');
+putenv('TURSO_URL');
+putenv('TURSO_AUTH_TOKEN');
 
 $cases = [
     ['positive integer accepted', hms_positive_int('12') === 12],
@@ -23,6 +25,28 @@ $cases[] = ['source administrator details imported', $db->query("SELECT full_nam
 $cases[] = ['source restricted medicine flag imported', (int) $db->query("SELECT restricted FROM medicines WHERE name = 'Adrenaline 1mg/ml'")->fetchColumn() === 1];
 $cases[] = ['source empty dispense history retained', (int) $db->query('SELECT COUNT(*) FROM dispenses')->fetchColumn() === 0];
 $cases[] = ['source empty stock history retained', (int) $db->query('SELECT COUNT(*) FROM stock_movements')->fetchColumn() === 0];
+
+if (extension_loaded('ffi') && is_file(__DIR__ . '/../vendor/autoload.php')) {
+    require_once __DIR__ . '/../vendor/autoload.php';
+    require_once __DIR__ . '/../config/turso_database.php';
+    $tursoLocal = new HmsTursoDatabase('', '', new Libsql\Database(':memory:'));
+    $migration = file_get_contents(__DIR__ . '/../database/migrations/001_initial_schema.sql');
+    if ($migration === false) {
+        throw new RuntimeException('Unable to read the SQLite migration for the Turso adapter test.');
+    }
+    $tursoLocal->executeBatch($migration);
+    $cases[] = ['Turso adapter imports the complete SQLite seed data', (int) $tursoLocal->query('SELECT COUNT(*) FROM medicines')->fetchColumn() === 5];
+    $insert = $tursoLocal->prepare('INSERT INTO categories (name) VALUES (?) RETURNING category_id');
+    $insert->execute(['Adapter test']);
+    $insertedId = $insert->fetchColumn();
+    $select = $tursoLocal->prepare('SELECT name FROM categories WHERE category_id = :category_id');
+    $select->execute(['category_id' => $insertedId]);
+    $cases[] = ['Turso adapter binds parameters and fetches rows', $select->fetchColumn() === 'Adapter test'];
+    $tursoLocal->beginTransaction();
+    $tursoLocal->prepare('UPDATE medicines SET stock_quantity = ? WHERE medicine_id = ?')->execute([149, 1]);
+    $tursoLocal->rollBack();
+    $cases[] = ['Turso adapter transactions roll back', (int) $tursoLocal->query('SELECT stock_quantity FROM medicines WHERE medicine_id = 1')->fetchColumn() === 150];
+}
 
 $failed = 0;
 foreach ($cases as [$name, $passed]) {

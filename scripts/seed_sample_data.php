@@ -56,7 +56,7 @@ try {
             $insert = $db->prepare(
                 'INSERT INTO medicines
                  (category_id, name, description, price, stock_quantity, reorder_level, batch_number, expiry_date, active)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)'
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING medicine_id'
             );
             $insert->execute([
                 $categoryId,
@@ -68,7 +68,8 @@ try {
                 $batch,
                 date('Y-m-d', strtotime($expiryOffset)),
             ]);
-            $medicineId = (int) $db->lastInsertId();
+            $medicineId = (int) $insert->fetchColumn();
+            $insert->closeCursor();
 
             $movement = $db->prepare(
                 'INSERT INTO stock_movements
@@ -129,10 +130,11 @@ try {
 
         $saleInsert = $db->prepare(
             'INSERT INTO sales (patient_name, total_amount, admin_id, sold_at)
-             VALUES (?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?) RETURNING sale_id'
         );
         $saleInsert->execute([$patient, $total, $adminId, $saleDate . ' ' . $time]);
-        $saleId = (int) $db->lastInsertId();
+        $saleId = (int) $saleInsert->fetchColumn();
+        $saleInsert->closeCursor();
 
         foreach ($lineItems as $lineItem) {
             [$medicine, $quantity, $lineTotal] = $lineItem;

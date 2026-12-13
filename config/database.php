@@ -1,10 +1,24 @@
 <?php
 declare(strict_types=1);
 
-function hms_db(): PDO
+function hms_db(): PDO|HmsTursoDatabase
 {
     static $connection = null;
     if ($connection instanceof PDO) {
+        return $connection;
+    }
+    if ($connection instanceof HmsTursoDatabase) {
+        return $connection;
+    }
+
+    $tursoUrl = getenv('TURSO_URL') ?: '';
+    $tursoAuthToken = getenv('TURSO_AUTH_TOKEN') ?: '';
+    if (($tursoUrl === '') !== ($tursoAuthToken === '')) {
+        throw new PDOException('Both TURSO_URL and TURSO_AUTH_TOKEN must be configured.');
+    }
+    if ($tursoUrl !== '') {
+        require_once __DIR__ . '/turso_database.php';
+        $connection = hms_turso_db($tursoUrl, $tursoAuthToken);
         return $connection;
     }
 

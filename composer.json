@@ -1,0 +1,10 @@
+{
+    "name": "mgfrancois123/hms-pharmacy",
+    "description": "Hospital pharmacy management system with SQLite and Turso support",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.3",
+        "ext-ffi": "*",
+        "turso/libsql": "^0.2.5"
+    }
+}

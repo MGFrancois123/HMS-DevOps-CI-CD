@@ -24,9 +24,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new DomainException('Dispensing failed: medicine is unavailable, expired, or has insufficient stock.');
         }
         $total = (float) $medicine['price'] * $quantity;
-        $db->prepare('INSERT INTO sales (patient_name, total_amount, admin_id) VALUES (?, ?, ?)')
-            ->execute([$patient ?: null, $total, (int) $_SESSION['hms_admin_id']]);
-        $saleId = (int) $db->lastInsertId();
+        $statement = $db->prepare('INSERT INTO sales (patient_name, total_amount, admin_id) VALUES (?, ?, ?) RETURNING sale_id');
+        $statement->execute([$patient ?: null, $total, (int) $_SESSION['hms_admin_id']]);
+        $saleId = (int) $statement->fetchColumn();
+        $statement->closeCursor();
         $db->prepare('INSERT INTO sale_items (sale_id, medicine_id, medicine_name, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?, ?)')
             ->execute([$saleId, $medicineId, $medicine['name'], $quantity, $medicine['price'], $total]);
         $previous = (int) $medicine['stock_quantity'];

@@ -25,32 +25,48 @@ A standalone PHP and SQLite application for managing a hospital pharmacy. HMS pr
 - **Reports:** Review daily dispensing totals for the last 30 days, low-stock medicines, and medicines expiring within 90 days (including expired items).
 - **Staff authentication:** Sign in with an administrator account created from the command line.
 
-State-changing forms use session-bound CSRF tokens. Database access uses PDO prepared statements; inventory and dispense updates use transactions.
+State-changing forms use session-bound CSRF tokens. Database access uses prepared statements; inventory and dispense updates use transactions.
 
 ## Technology requirements
 
-- PHP 8.1 or later with `PDO`, `pdo_sqlite`, and `readline`
+- PHP 8.3 or later with `PDO`, `pdo_sqlite`, `FFI`, and Composer
 - Apache with PHP (for example, XAMPP), or PHP's built-in development server
 
 ## Installation
 
-### 1. Initialize the SQLite database
+### 1. Initialize the database
 
-Start HMS normally. On first database access, it creates `var\hms.sqlite` and applies `database\migrations\001_initial_schema.sql`. The migration imports the pharmacy, administrator, categories, and medicines from `hms_database.sql`; it also creates the dispense and stock-history tables. Existing SQLite databases are not overwritten.
+Run `composer install`, then start HMS. If Turso is not configured, first database access creates `var\hms.sqlite` and applies `database\migrations\001_initial_schema.sql`. The migration imports the pharmacy, administrator, categories, and medicines from `hms_database.sql`; it also creates the dispense and stock-history tables.
 
-The database directory must be writable by the PHP process. For Docker, Compose stores the SQLite file in the persistent `hms_sqlite_data` volume.
+For local Docker use, Compose stores the SQLite file in the persistent `hms_sqlite_data` volume.
 
-### 2. Set an administrator password
+### 2. Configure Turso for Render Free
 
-Use the imported `admin` account or create/reset an administrator password from the project directory:
+Render Free services have an ephemeral filesystem, so their local SQLite file is lost on restart or redeploy. To use persistent SQLite-compatible storage without upgrading Render:
+
+1. Create a Turso database and an authentication token using the [Turso CLI](https://docs.turso.tech/quickstart).
+2. In Render, open the service's **Environment** settings and add:
+
+   | Variable | Value |
+   | --- | --- |
+   | `TURSO_URL` | The database URL returned by Turso |
+   | `TURSO_AUTH_TOKEN` | The database authentication token |
+
+3. Save and redeploy. On first connection, HMS creates its schema and imports the supplied database records into Turso.
+
+Do not put the Turso token in source control or share it in chat. The local `.env` file is not loaded by the application; configure these values in Render's environment settings.
+
+### 3. Set an administrator password
+
+After configuring Turso and redeploying, open Render Shell and run:
 
 ```powershell
 php scripts\create_admin.php admin
 ```
 
-Enter and confirm a password of at least 12 characters when prompted. The script stores only a password hash.
+Enter and confirm a password of at least 12 characters when prompted. This resets the `admin` password in the database selected by the Render environment. The script stores only a password hash.
 
-### 3. Start the application
+### 4. Start the application
 
 Choose one option:
 
@@ -67,7 +83,7 @@ Sign in with the administrator account you created.
 
 ## Configuration
 
-The database connection is defined in [`config/database.php`](config/database.php). It uses `var\hms.sqlite` by default. Set `HMS_DB_PATH` to use a different SQLite file path.
+The database connection is defined in [`config/database.php`](config/database.php). It connects to Turso when both `TURSO_URL` and `TURSO_AUTH_TOKEN` are set; otherwise it uses the local SQLite file at `var\hms.sqlite`. `HMS_DB_PATH` can override the local SQLite path.
 
 ## Using the application
 
@@ -95,7 +111,7 @@ php -l dispense.php
 php tests\unit.php
 ```
 
-The unit tests cover input validation and verify that SQLite initializes with the imported records. To exercise the workflow, set an administrator password, then use the application to add a category and medicine, receive stock, and record a dispense.
+The unit tests cover input validation, imported SQLite records, and the Turso adapter when FFI is available. To exercise the workflow, set an administrator password, then use the application to add a category and medicine, receive stock, and record a dispense.
 
 ## Project structure
 
@@ -119,6 +135,6 @@ HMS/
 
 ## Database and data handling
 
-- HMS uses a local SQLite database and does not require a separate database server.
+- HMS uses SQLite locally and can connect to a persistent Turso database for Render Free deployments.
 - The initial migration contains the supplied pharmacy, administrator, category, and medicine records from `hms_database.sql`.
-- HMS never modifies the supplied SQL dump. It creates a new SQLite database file and refuses to initialize a non-empty, unversioned database file.
+- HMS never modifies the supplied SQL dump. It initializes a new local SQLite file or an empty Turso database from the migration.

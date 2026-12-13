@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $statement->execute([$name]);
             hms_flash('success', 'Category added.');
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') {
+            if ((string) $exception->getCode() === '23000' || str_contains($exception->getMessage(), 'UNIQUE constraint failed')) {
                 hms_flash('error', 'A category with that name already exists.');
             } else {
                 throw $exception;
