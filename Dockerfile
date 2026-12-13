@@ -1,8 +1,10 @@
 
 FROM php:8.2-apache
 
-# Install PHP SQLite database extension
-RUN docker-php-ext-install pdo_sqlite
+# Install SQLite development library and PHP SQLite database extension
+RUN apt-get update && apt-get install -y libsqlite3-dev \
+    && docker-php-ext-install pdo_sqlite \
+    && rm -rf /var/lib/apt/lists/*
 
 # Enable Apache rewrite module
 RUN a2enmod rewrite
