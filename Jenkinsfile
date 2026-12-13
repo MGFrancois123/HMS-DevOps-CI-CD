@@ -23,25 +23,13 @@ pipeline {
 
         stage('Deploy HMS') {
             steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'hms-db-password',
-                        variable: 'HMS_DB_PASSWORD'
-                    )
-                ]) {
-                    powershell '''
-                        [System.IO.File]::WriteAllText(
-                            ".env",
-                            "HMS_DB_PASSWORD=$env:HMS_DB_PASSWORD"
-                        )
+                powershell '''
+                    docker compose up -d --build
 
-                        docker compose up -d --build
-
-                        if ($LASTEXITCODE -ne 0) {
-                            exit $LASTEXITCODE
-                        }
-                    '''
-                }
+                    if ($LASTEXITCODE -ne 0) {
+                        exit $LASTEXITCODE
+                    }
+                '''
             }
         }
     }

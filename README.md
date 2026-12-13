@@ -1,6 +1,6 @@
 # Hospital Management System (HMS)
 
-A standalone PHP and MySQL application for managing a hospital pharmacy. HMS provides staff sign-in, medicine and category management, stock tracking, dispensing, and pharmacy reports.
+A standalone PHP and SQLite application for managing a hospital pharmacy. HMS provides staff sign-in, medicine and category management, stock tracking, dispensing, and pharmacy reports.
 
 > **Scope:** This application covers the pharmacy workflow only. It has no OpenMRS or Bridge integration and does not import data from MIDLINK RWANDA SMARTCARE.
 
@@ -29,52 +29,32 @@ State-changing forms use session-bound CSRF tokens. Database access uses PDO pre
 
 ## Technology requirements
 
-- PHP 8.1 or later with `PDO`, `pdo_mysql`, and `readline`
-- MySQL 8 or later, or MariaDB 10.4 or later
+- PHP 8.1 or later with `PDO`, `pdo_sqlite`, and `readline`
 - Apache with PHP (for example, XAMPP), or PHP's built-in development server
 
 ## Installation
 
-### 1. Prepare the separate HMS database
+### 1. Initialize the SQLite database
 
-The migration creates a database named `hms_db`. Before running it, confirm that this database does **not** already exist. Do not import this migration into `hms_database`, `mdlink2`, or any other existing database.
+Start HMS normally. On first database access, it creates `var\hms.sqlite` and applies `database\migrations\001_initial_schema.sql`. The migration imports the pharmacy, administrator, categories, and medicines from `hms_database.sql`; it also creates the dispense and stock-history tables. Existing SQLite databases are not overwritten.
 
-From the repository root in PowerShell, run the migration once:
+The database directory must be writable by the PHP process. For Docker, Compose stores the SQLite file in the persistent `hms_sqlite_data` volume.
 
-```powershell
-cmd.exe /c "C:\xampp\mysql\bin\mysql.exe -u root < HMS\database\migrations\001_initial_schema.sql"
-```
+### 2. Set an administrator password
 
-The migration creates `hms_db` and its tables. It contains no sample data, `DROP`, or alteration of existing schemas. If database creation reports that `hms_db` already exists, stop and inspect the database; do not rerun or overwrite anything.
-
-### 2. Configure database connection settings
-
-HMS reads the connection settings below from the environment. The database name is fixed as `hms_db` and cannot be overridden.
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `HMS_DB_HOST` | `127.0.0.1` | MySQL server hostname |
-| `HMS_DB_PORT` | `3306` | MySQL server port |
-| `HMS_DB_USER` | `root` | MySQL username |
-| `HMS_DB_PASSWORD` | empty | MySQL password |
-
-Set these variables for the PHP process that serves the application. For local XAMPP installations, the defaults work when MySQL uses the default root account without a password.
-
-### 3. Create an administrator
-
-From the HMS project directory, create an account using the command line:
+Use the imported `admin` account or create/reset an administrator password from the project directory:
 
 ```powershell
 php scripts\create_admin.php admin
 ```
 
-Enter and confirm a password of at least 12 characters when prompted. HMS stores a password hash; it does not ship with a default administrator or password. The username must be unique.
+Enter and confirm a password of at least 12 characters when prompted. The script stores only a password hash.
 
-### 4. Start the application
+### 3. Start the application
 
 Choose one option:
 
-- **XAMPP:** Start Apache and MySQL, then open `http://localhost/Devops/HMS/` when this project is located at `C:\xampp\htdocs\Devops\HMS`.
+- **XAMPP:** Start Apache, then open `http://localhost/Devops/HMS/` when this project is located at `C:\xampp\htdocs\Devops\HMS`.
 - **PHP development server:** From this project directory, run:
 
   ```powershell
@@ -87,7 +67,7 @@ Sign in with the administrator account you created.
 
 ## Configuration
 
-The database connection is defined in [`config/database.php`](config/database.php). The application always selects `hms_db` and checks the selected database at runtime. The migration is deliberately not run by the application; database creation is an explicit manual step.
+The database connection is defined in [`config/database.php`](config/database.php). It uses `var\hms.sqlite` by default. Set `HMS_DB_PATH` to use a different SQLite file path.
 
 ## Using the application
 
@@ -115,7 +95,7 @@ php -l dispense.php
 php tests\unit.php
 ```
 
-The unit tests cover positive-integer validation and expiry-date checks. The application does not include automated database-backed end-to-end tests. To exercise the complete workflow, initialize the separate HMS database, create an administrator, then use the application to add a category and medicine, receive stock, and record a dispense.
+The unit tests cover input validation and verify that SQLite initializes with the imported records. To exercise the workflow, set an administrator password, then use the application to add a category and medicine, receive stock, and record a dispense.
 
 ## Project structure
 
@@ -123,10 +103,11 @@ The unit tests cover positive-integer validation and expiry-date checks. The app
 HMS/
 ├── assets/                 Stylesheet and local login background
 ├── config/                 Database connection
-├── database/migrations/    Initial HMS schema
+├── database/migrations/    SQLite schema and imported source data
 ├── includes/               Shared bootstrap, header, and footer
 ├── scripts/                Command-line administrator setup
 ├── tests/                  Unit checks
+├── var/                    Runtime SQLite database
 ├── categories.php          Category management
 ├── dispense.php            Pharmacy dispensing
 ├── index.php               Overview dashboard
@@ -136,9 +117,8 @@ HMS/
 └── stock.php               Stock movements
 ```
 
-## Database isolation and data handling
+## Database and data handling
 
-- HMS connects only to the database named `hms_db` and verifies the selected database at runtime.
-- The database migration is isolated to `hms_db`; it does not drop or modify existing schemas.
-- HMS does not read or modify the original project files, `hms_database`, `mdlink2`, OpenMRS, Bridge, SMS services, or existing pharmacy data.
-- Review the migration and confirm the target database is available before running it. Do not point the application at an existing system database.
+- HMS uses a local SQLite database and does not require a separate database server.
+- The initial migration contains the supplied pharmacy, administrator, category, and medicine records from `hms_database.sql`.
+- HMS never modifies the supplied SQL dump. It creates a new SQLite database file and refuses to initialize a non-empty, unversioned database file.

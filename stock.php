@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $db->beginTransaction();
-            $statement = $db->prepare('SELECT stock_quantity, expiry_date FROM medicines WHERE medicine_id = ? AND active = 1 FOR UPDATE');
+            $statement = $db->prepare('SELECT stock_quantity, expiry_date FROM medicines WHERE medicine_id = ? AND active = 1');
             $statement->execute([$medicineId]);
             $medicine = $statement->fetch();
             if (!$medicine) {

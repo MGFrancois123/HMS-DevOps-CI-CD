@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $db->beginTransaction();
-        $statement = $db->prepare('SELECT name, price, stock_quantity, expiry_date FROM medicines WHERE medicine_id = ? AND active = 1 FOR UPDATE');
+        $statement = $db->prepare('SELECT name, price, stock_quantity, expiry_date FROM medicines WHERE medicine_id = ? AND active = 1');
         $statement->execute([$medicineId]);
         $medicine = $statement->fetch();
         if (!$medicine || hms_is_expired($medicine['expiry_date']) || (int) $medicine['stock_quantity'] < $quantity) {

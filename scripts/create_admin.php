@@ -25,6 +25,10 @@ if (strlen($password) < 12 || !hash_equals($password, $confirmation)) {
     exit(1);
 }
 
-$statement = hms_db()->prepare('INSERT INTO admin_users (username, password_hash) VALUES (?, ?)');
-$statement->execute([$username, password_hash($password, PASSWORD_DEFAULT)]);
-fwrite(STDOUT, "HMS administrator created.\n");
+$statement = hms_db()->prepare(
+    "INSERT INTO admin_users (username, password_hash, full_name, role, status)
+     VALUES (?, ?, ?, 'admin', 'active')
+     ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash, status = 'active'"
+);
+$statement->execute([$username, password_hash($password, PASSWORD_DEFAULT), $username]);
+fwrite(STDOUT, "HMS administrator created or password reset.\n");

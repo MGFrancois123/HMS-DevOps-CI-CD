@@ -3,12 +3,20 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
 hms_require_login();
 $db = hms_db();
+$today = date('Y-m-d');
+$expiryLimit = date('Y-m-d', strtotime('+90 days'));
+$statement = $db->prepare('SELECT COUNT(*) FROM medicines WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date BETWEEN ? AND ?');
+$statement->execute([$today, $expiryLimit]);
+$expiringCount = (int) $statement->fetchColumn();
+$statement = $db->prepare('SELECT COUNT(*) FROM sales WHERE DATE(sold_at) = ?');
+$statement->execute([$today]);
+$salesToday = (int) $statement->fetchColumn();
 
 $stats = [
     'medicines' => (int) $db->query('SELECT COUNT(*) FROM medicines WHERE active = 1')->fetchColumn(),
     'low_stock' => (int) $db->query('SELECT COUNT(*) FROM medicines WHERE active = 1 AND stock_quantity <= reorder_level')->fetchColumn(),
-    'expiring' => (int) $db->query("SELECT COUNT(*) FROM medicines WHERE active = 1 AND expiry_date IS NOT NULL AND expiry_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 90 DAY)")->fetchColumn(),
-    'sales_today' => (int) $db->query('SELECT COUNT(*) FROM sales WHERE DATE(sold_at) = CURDATE()')->fetchColumn(),
+    'expiring' => $expiringCount,
+    'sales_today' => $salesToday,
 ];
 $recent = $db->query(
     'SELECT s.sale_id, s.patient_name, s.total_amount, s.sold_at, COUNT(si.sale_item_id) AS item_count
