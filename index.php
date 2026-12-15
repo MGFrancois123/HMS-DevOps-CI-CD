@@ -44,5 +44,6 @@ require __DIR__ . '/includes/header.php';
     <?php foreach ($recent as $sale): ?><tr><td>#<?= (int) $sale['sale_id'] ?></td><td><?= hms_escape($sale['patient_name'] ?: 'Walk-in') ?></td><td><?= (int) $sale['item_count'] ?></td><td><?= number_format((float) $sale['total_amount'], 2) ?></td><td><?= hms_escape($sale['sold_at']) ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
     <?php endif; ?>
+
 </section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

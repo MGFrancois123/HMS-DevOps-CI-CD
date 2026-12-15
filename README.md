@@ -58,13 +58,15 @@ Do not put the Turso token in source control or share it in chat. The local `.en
 
 ### 3. Set an administrator password
 
-After configuring Turso and redeploying, open Render Shell and run:
+To create or reset the production `admin` password without Render Shell, run this from PowerShell in the project folder:
 
 ```powershell
-php scripts\create_admin.php admin
+.\scripts\reset_production_admin.ps1
 ```
 
-Enter and confirm a password of at least 12 characters when prompted. This resets the `admin` password in the database selected by the Render environment. The script stores only a password hash.
+Docker Desktop must be installed and running. The helper builds the project's PHP image, asks for the Turso URL, and requires you to type `RESET` to confirm the target. It asks for the Turso token and new password using hidden input, then sends them to the reset command without placing them in command arguments or saving them in the project. Use a password of at least 12 characters.
+
+The command explicitly targets Turso, creates the `admin` account if it is missing, or updates its password and active status if it exists. Existing account details such as full name and role are preserved. The database stores only a password hash. Do not use the plain `php scripts\create_admin.php admin` command for production; it is intended for local SQLite only.
 
 ### 4. Start the application
 
@@ -121,7 +123,7 @@ HMS/
 ├── config/                 Database connection
 ├── database/migrations/    SQLite schema and imported source data
 ├── includes/               Shared bootstrap, header, and footer
-├── scripts/                Command-line administrator setup
+├── scripts/                Command-line administrator setup and secure Turso reset
 ├── tests/                  Unit checks
 ├── var/                    Runtime SQLite database
 ├── categories.php          Category management
