@@ -99,4 +99,7 @@ require __DIR__ . '/includes/header.php';
     </tbody></table></div>
 </section>
 </div>
+
 <?php require __DIR__ . '/includes/footer.php'; ?>
+
+
